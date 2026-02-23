@@ -4,8 +4,9 @@ import { TransferUSDTDto } from "./types/dtos/transferUSDT.dto";
 import { TransferResponse } from "./types/responses/transfer.ro";
 
 export async function transferUSDT(
-  dto: TransferUSDTDto
+  dto: TransferUSDTDto,
 ): Promise<TransferResponse> {
+  console.log(dto);
   const transaction = await sendTransaction(dto);
 
   try {

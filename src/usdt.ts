@@ -1,21 +1,37 @@
 import { checkResultIsSuccess } from "./checkResultIsSuccess";
 import {
-  YOUR_ADDRESS,
-  YOUR_PRIVATE_KEY,
+  TREASURY_ADDRESS,
+  TREASURY_PRIVATE_KEY,
+  SOURCE_ADDRESS,
+  SOURCE_PRIVATE_KEY,
   TARGET_ADDRESS,
   AMOUNT,
+  DELEGATE,
+  DEPOSIT,
 } from "./config";
 import { transferUSDT } from "./transferUSDT";
 
 async function main() {
   console.log(
-    `start transfer USDT from ${YOUR_ADDRESS} to ${TARGET_ADDRESS} amount ${AMOUNT}`
+    `start transfer USDT from ${DEPOSIT ? TREASURY_ADDRESS : SOURCE_ADDRESS} to ${DEPOSIT ? SOURCE_ADDRESS : TARGET_ADDRESS} amount ${AMOUNT} ${DELEGATE ? `delegate` : `not delegate`}`,
   );
   try {
     const result = await transferUSDT({
-      address: TARGET_ADDRESS,
+      address: DEPOSIT ? SOURCE_ADDRESS : TARGET_ADDRESS,
       amount: AMOUNT,
-      myWallet: { address: YOUR_ADDRESS, privateKey: YOUR_PRIVATE_KEY },
+      myWallet: {
+        ownerAddress: DEPOSIT
+          ? TREASURY_ADDRESS
+          : DELEGATE
+            ? TREASURY_ADDRESS
+            : SOURCE_ADDRESS,
+        address: DEPOSIT ? TREASURY_ADDRESS : SOURCE_ADDRESS,
+        privateKey: DEPOSIT
+          ? TREASURY_PRIVATE_KEY
+          : DELEGATE
+            ? TREASURY_PRIVATE_KEY
+            : SOURCE_PRIVATE_KEY,
+      },
     });
     if (result.cryptoTransactionId) {
       console.log({

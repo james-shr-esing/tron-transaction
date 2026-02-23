@@ -1,4 +1,5 @@
 export class GenerateRecipientDto {
-  address: string;
+  sourceAddress: string;
+  recipientAddress: string;
   amount: string;
 }
