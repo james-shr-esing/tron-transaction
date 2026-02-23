@@ -9,6 +9,7 @@ import {
   DELEGATE,
   DEPOSIT,
 } from "./config";
+import { packageTransactionDetail } from "./packageTransactionDetail";
 import { transferUSDT } from "./transferUSDT";
 
 async function main() {
@@ -37,6 +38,7 @@ async function main() {
       console.log({
         id: result.cryptoTransactionId,
         successful: await checkResultIsSuccess(result.cryptoTransactionId),
+        payload: await packageTransactionDetail(result.cryptoTransactionId),
       });
     } else {
       console.log(`USDT transfer failed`);

@@ -6,7 +6,7 @@ import { TransferResponse } from "./types/responses/transfer.ro";
 export async function transferUSDT(
   dto: TransferUSDTDto,
 ): Promise<TransferResponse> {
-  console.log(dto);
+  // console.log(dto);
   const transaction = await sendTransaction(dto);
 
   try {

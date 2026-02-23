@@ -8,6 +8,7 @@ import {
   SOURCE_ADDRESS,
   SOURCE_PRIVATE_KEY,
 } from "./config";
+import { packageTransactionDetail } from "./packageTransactionDetail";
 import { transferTRX } from "./transferTrx";
 
 async function main() {
@@ -25,6 +26,7 @@ async function main() {
       console.log({
         id: result.cryptoTransactionId,
         successful: await checkResultIsSuccess(result.cryptoTransactionId),
+        payload: await packageTransactionDetail(result.cryptoTransactionId),
       });
     } else {
       console.log(`TRX transfer failed`);
