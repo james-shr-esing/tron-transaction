@@ -10,10 +10,7 @@
     "trx": "cross-env DEPOSIT=false ts-node src/trx.ts",
     "trx:deposit": "cross-env DEPOSIT=true ts-node src/trx.ts",
     "approve": "ts-node src/approve.ts",
-    "monitor": "ts-node src/monitor.ts",
-    "balance": "ts-node src/balance.ts",
-    "hexToTronAddress": "ts-node src/hexToTronAddress.ts",
-    "history": "ts-node src/packageTransactionDetail.ts"
+    "balance": "ts-node src/balance.ts"
   },
   "keywords": [],
   "author": "",
