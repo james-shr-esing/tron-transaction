@@ -1,83 +1,88 @@
 import { gettransactioninfobyid } from "./gettransactioninfobyid";
 import { getTrxEvent } from "./getTrxEvent";
 import { getUSDTEvent } from "./getUSDTEvent";
-import { whiteList } from "./config";
 import { hexToTronAddress } from "./hexToTronAddress";
 
-export async function packageTransactionDetail(txId: string) {
-  console.log(`start package ${txId} wait 3 second`);
-  await new Promise((resolve) => setTimeout(resolve, 3000));
-  const payload: {
-    currency: string;
-    txId: string;
-    amount: string;
-    fee: string;
-    energy: string;
-    delegate: boolean;
-    delegator: string;
-    from: string;
-    to: string;
-  } = {
+interface TransactionDetail {
+  currency: string | null;
+  txId: string;
+  amount: string | null;
+  fee: string;
+  energy: string | null;
+  delegate: boolean;
+  delegator: string | null;
+  from: string | null;
+  to: string | null;
+}
+
+const DELAY_MS = 3000;
+
+export async function packageTransactionDetail(
+  txId: string,
+): Promise<TransactionDetail> {
+  console.log(`start package ${txId} wait ${DELAY_MS / 1000} second`);
+  await new Promise((resolve) => setTimeout(resolve, DELAY_MS));
+
+  // 1. 取得交易資訊（手續費 & 能量消耗）
+  const transactionInfo = await gettransactioninfobyid(txId);
+  const { fee, receipt, blockNumber, blockTimeStamp } = transactionInfo.data;
+
+  const detail: TransactionDetail = {
     currency: null,
-    txId: null,
+    txId,
     amount: null,
-    fee: null,
-    energy: null,
+    fee: fee.toString(),
+    energy: receipt.origin_energy_usage?.toString() ?? null,
     delegate: false,
     delegator: null,
     from: null,
     to: null,
   };
-  payload.txId = txId;
-  const transactionInfo = await gettransactioninfobyid(txId);
-  payload.fee = transactionInfo.data.fee.toString();
-  payload.energy = transactionInfo.data.receipt.origin_energy_usage?.toString();
+
+  // 2. 同時查詢 TRX & USDT events
   const [trxEvents, usdtEvents] = await Promise.all([
-    getTrxEvent(transactionInfo.data.blockNumber),
-    getUSDTEvent(transactionInfo.data.blockTimeStamp),
+    getTrxEvent(blockNumber),
+    getUSDTEvent(blockTimeStamp),
   ]);
-  // console.log(" usdtEvents : " + JSON.stringify(usdtEvents));
-  for (const usdtEvent of usdtEvents.data.data) {
-    if (txId === usdtEvent.transaction_id) {
-      payload.currency = "USDT";
-      payload.amount = usdtEvent.result.value;
-      payload.from = hexToTronAddress(usdtEvent.result.from.replace("0x", ""));
-      payload.to = hexToTronAddress(usdtEvent.result.to.replace("0x", ""));
-    }
+
+  // 3. 判斷幣別與轉帳明細
+  const matchedUsdtEvent = usdtEvents.data.data.find(
+    (e) => e.transaction_id === txId,
+  );
+
+  if (matchedUsdtEvent) {
+    detail.currency = "USDT";
+    detail.amount = matchedUsdtEvent.result.value;
+    detail.from = hexToTronAddress(
+      matchedUsdtEvent.result.from.replace("0x", ""),
+    );
+    detail.to = hexToTronAddress(matchedUsdtEvent.result.to.replace("0x", ""));
   }
 
-  for (const trxEvent of trxEvents.data.transactions) {
-    if (
-      ["TransferContract", "TriggerSmartContract"].includes(
-        trxEvent.raw_data.contract[0].type,
-      )
-    ) {
-      if (txId === trxEvent.txID) {
-        if (trxEvent.raw_data.contract[0].type === "TransferContract") {
-          payload.currency = "TRX";
-          payload.amount =
-            trxEvent.raw_data.contract[0].parameter.value.amount.toString();
-          payload.to = trxEvent.raw_data.contract[0].parameter.value.to_address;
-          payload.from =
-            trxEvent.raw_data.contract[0].parameter.value.owner_address;
-        }
-        if (trxEvent.raw_data.contract[0].type === "TriggerSmartContract") {
-          if (
-            trxEvent.raw_data.contract[0].parameter.value.owner_address !==
-            payload.from
-          ) {
-            payload.delegate = true;
-            payload.delegator =
-              trxEvent.raw_data.contract[0].parameter.value.owner_address;
-          }
-        }
+  // 4. 從同區塊的 TRX 交易中，找出 TRX 轉帳或 delegate 代付
+  const matchedTrxEvents = trxEvents.data.transactions.filter(
+    (tx) => tx.txID === txId,
+  );
+
+  for (const trxEvent of matchedTrxEvents) {
+    const contract = trxEvent.raw_data.contract[0];
+    const { type, parameter } = contract;
+
+    if (type === "TransferContract") {
+      detail.currency = "TRX";
+      detail.amount = parameter.value.amount.toString();
+      detail.to = parameter.value.to_address;
+      detail.from = parameter.value.owner_address;
+    }
+
+    if (type === "TriggerSmartContract") {
+      const callerAddress = parameter.value.owner_address;
+      if (callerAddress !== detail.from) {
+        detail.delegate = true;
+        detail.delegator = callerAddress;
       }
     }
   }
-  // console.log(" payload : " + JSON.stringify(payload));
-  return payload;
-}
 
-packageTransactionDetail(
-  "06005b23b6cfa9abb842991b08e4e46227ec7a7a0efd660f9f2e0efec3d1f15e",
-);
+  return detail;
+}
